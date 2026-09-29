@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VoteValue {
+  UP
+  DOWN
+}
+
+model User {
+  id        String        @id @default(cuid())
+  email     String        @unique
+  name      String
+  karma     Int           @default(0)
+  posts     Post[]
+  comments  Comment[]
+  postVotes PostVote[]
+  commentVotes CommentVote[]
+  createdAt DateTime      @default(now())
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String
+  posts       Post[]
+  createdAt   DateTime @default(now())
+}
+
+model Post {
+  id          String     @id @default(cuid())
+  communityId String
+  community   Community  @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User       @relation(fields: [authorId], references: [id])
+  title       String
+  url         String?
+  body        String?
+  score       Int        @default(0)
+  hotScore    Float      @default(0)
+  comments    Comment[]
+  votes       PostVote[]
+  createdAt   DateTime   @default(now())
+
+  @@index([communityId, createdAt])
+  @@index([communityId, score])
+  @@index([communityId, hotScore])
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  postId    String
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id])
+  parentId  String?
+  parent    Comment?      @relation("CommentTree", fields: [parentId], references: [id])
+  children  Comment[]     @relation("CommentTree")
+  path      String
+  depth     Int
+  body      String
+  score     Int           @default(0)
+  votes     CommentVote[]
+  createdAt DateTime      @default(now())
+
+  @@index([postId, path])
+  @@index([parentId])
+}
+
+model PostVote {
+  id        String    @id @default(cuid())
+  postId    String
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value     VoteValue
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([postId, userId])
+}
+
+model CommentVote {
+  id        String    @id @default(cuid())
+  commentId String
+  comment   Comment   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value     VoteValue
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([commentId, userId])
+}
